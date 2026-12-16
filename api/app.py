@@ -2,7 +2,8 @@ import os
 from datetime import timedelta
 from flask import Flask
 from flask_cors import CORS
-from config.settings import DASHBOARD_HOST, DASHBOARD_PORT, SECRET_KEY
+from werkzeug.middleware.proxy_fix import ProxyFix
+from config.settings import DASHBOARD_HOST, DASHBOARD_PORT, DASHBOARD_URL, SECRET_KEY, TRUST_PROXY_HOPS
 from api.routes import api_bp
 
 def create_app():
@@ -19,6 +20,7 @@ def create_app():
     app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(days=7)
     app.config['SESSION_COOKIE_HTTPONLY'] = True
     app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+    app.config['SESSION_COOKIE_SECURE'] = DASHBOARD_URL.startswith('https://')
     
     # Lock down CORS: Restrict allowed origins rather than wildcard in production
     allowed_origins = os.environ.get("ALLOWED_ORIGINS")
@@ -79,7 +81,16 @@ def create_app():
     # Register Auth blueprint
     from auth.auth import auth_bp
     app.register_blueprint(auth_bp)
-    
+
+    if TRUST_PROXY_HOPS > 0:
+        app.wsgi_app = ProxyFix(
+            app.wsgi_app,
+            x_for=TRUST_PROXY_HOPS,
+            x_proto=TRUST_PROXY_HOPS,
+            x_host=TRUST_PROXY_HOPS,
+            x_prefix=TRUST_PROXY_HOPS,
+        )
+
     return app
 
 def start_dashboard(host=None, port=None):
@@ -90,10 +101,12 @@ def start_dashboard(host=None, port=None):
     run_host = host if host is not None else DASHBOARD_HOST
     run_port = port if port is not None else DASHBOARD_PORT
     
-    # In a production environment, you would use Gunicorn or uWSGI
-    # This is suitable for development/demonstration
     print(f"[API] Starting Dashboard API on {run_host}:{run_port}")
-    app.run(host=run_host, port=run_port, debug=False)
+    try:
+        from waitress import serve
+        serve(app, host=run_host, port=run_port, threads=8)
+    except ImportError:
+        app.run(host=run_host, port=run_port, debug=False)
 
 if __name__ == "__main__":
     start_dashboard()

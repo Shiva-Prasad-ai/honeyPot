@@ -9,6 +9,7 @@ Secrets are loaded from a .env file (never committed to git).
 
 import os
 import secrets
+import tempfile
 def _load_env_file(filepath):
     if not os.path.exists(filepath):
         return
@@ -48,8 +49,11 @@ if os.path.exists(_env_file):
         pass
     _load_env_file(_env_file)
 
-# Database path — defaults to honeytrack.db in root project directory
-_default_db = os.path.join(BASE_DIR, "honeytrack.db")
+_writable_base = os.access(BASE_DIR, os.W_OK)
+_scratch_dir = BASE_DIR if _writable_base else tempfile.gettempdir()
+
+# Database path — defaults to honeytrack.db in writable base or /tmp on read-only FS
+_default_db = os.path.join(_scratch_dir, "honeytrack.db")
 DATABASE_PATH = os.environ.get("DATABASE_PATH", _default_db)
 DATABASE_URL = os.environ.get("DATABASE_URL")
 if not DATABASE_URL:
@@ -70,7 +74,7 @@ elif DATABASE_URL.startswith("postgresql://") and not DATABASE_URL.startswith("p
     DATABASE_URL = DATABASE_URL.replace("postgresql://", "postgresql+psycopg://", 1)
 
 IS_POSTGRES = DATABASE_URL.startswith("postgresql")
-SSH_HOST_KEY_PATH = os.environ.get("SSH_HOST_KEY_PATH", os.path.join(BASE_DIR, "ssh_keys", "ssh_host_key"))
+SSH_HOST_KEY_PATH = os.environ.get("SSH_HOST_KEY_PATH", os.path.join(_scratch_dir, "ssh_keys", "ssh_host_key"))
 _ssh_dir = os.path.dirname(SSH_HOST_KEY_PATH)
 if _ssh_dir and not os.path.exists(_ssh_dir):
     try:
@@ -78,8 +82,8 @@ if _ssh_dir and not os.path.exists(_ssh_dir):
     except Exception:
         pass
 
-# Data directory for persistent Docker volumes
-DATA_DIR = os.environ.get("DATA_DIR", BASE_DIR)
+# Data directory for persistent Docker volumes (falls back to /tmp on read-only FS)
+DATA_DIR = os.environ.get("DATA_DIR", _scratch_dir)
 
 # Dashboard URL for email links
 DASHBOARD_URL = os.environ.get("DASHBOARD_URL", "http://localhost:5000")
@@ -107,7 +111,9 @@ FTP_PORT = int(os.environ.get("FTP_PORT", "2121"))
 # ──────────────────────────────────────────────
 
 DASHBOARD_HOST = os.environ.get("DASHBOARD_HOST", "0.0.0.0")
-DASHBOARD_PORT = int(os.environ.get("DASHBOARD_PORT", "5000"))
+DASHBOARD_PORT = int(os.environ.get("DASHBOARD_PORT") or os.environ.get("PORT") or "5000")
+ALLOW_PUBLIC_REGISTRATION = os.environ.get("ALLOW_PUBLIC_REGISTRATION", "False").lower() in ("true", "1", "yes")
+TRUST_PROXY_HOPS = int(os.environ.get("TRUST_PROXY_HOPS", "0"))
 API_POLL_INTERVAL_MS = 3000  # Frontend polling interval
 API_DEFAULT_EVENT_LIMIT = 200
 IS_DEMO_MODE = False

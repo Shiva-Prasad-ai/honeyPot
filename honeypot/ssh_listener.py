@@ -160,7 +160,8 @@ def handle_connection(client_socket: socket.socket, client_addr: tuple, host_key
     # Emulate the fake shell
     try:
         session_recorder.start_recording(server.session_id, client_ip, service="SSH", username=server.username)
-        motd_str = SSH_FAKE_MOTD + "\r\n"
+        last_login = datetime.now(timezone.utc).strftime("%a %b %d %H:%M:%S %Y")
+        motd_str = SSH_FAKE_MOTD.format(last_login=last_login, last_ip=client_ip) + "\r\n"
         channel.send(motd_str.encode('utf-8'))
         session_recorder.record_event(server.session_id, "o", motd_str)
 

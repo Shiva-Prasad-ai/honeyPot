@@ -19,8 +19,20 @@ def login_required(f):
     return decorated_function
 
 import threading
+import config.settings as settings
 from alerts.email_alerts import send_login_notification
 from auth.security import auth_limiter, log_admin_action
+
+
+def _is_registration_open() -> bool:
+    """Allow initial bootstrap when no operator exists, or when explicitly enabled."""
+    if settings.ALLOW_PUBLIC_REGISTRATION:
+        return True
+    db = SessionLocal()
+    try:
+        return db.query(User).count() == 0
+    finally:
+        db.close()
 
 @auth_bp.route('/login', methods=['GET', 'POST'])
 def login():
@@ -88,12 +100,20 @@ def login():
 
 @auth_bp.route('/register', methods=['GET', 'POST'])
 def register():
+    client_ip = request.headers.get('X-Forwarded-For', request.remote_addr or 'unknown').split(',')[0].strip()
+
+    if not _is_registration_open():
+        logger.warning(f"[AUTH SECURITY] Blocked registration attempt from {client_ip} (registration disabled).")
+        log_admin_action("Anonymous", "REGISTRATION_BLOCKED", {"ip": client_ip}, ip=client_ip)
+        flash('Public operator registration is disabled. Please sign in.')
+        if request.method == 'POST':
+            return render_template('login.html'), 403
+        return redirect('/login')
+
     if request.method == 'GET':
         if session.get('user_id'):
             return redirect('/')
         return render_template('login.html', is_register=True)
-
-    client_ip = request.headers.get('X-Forwarded-For', request.remote_addr or 'unknown').split(',')[0].strip()
 
     # Rate limit operator registrations to prevent registration flooding
     is_limited, retry_after = auth_limiter.is_rate_limited(client_ip)

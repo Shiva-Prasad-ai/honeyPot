@@ -1,0 +1,10 @@
+# Replace honeytrack.example.com with your domain name
+honeytrack.example.com {
+    encode gzip
+
+    # Optional: restrict operator console to trusted IPs
+    # @blocked not remote_ip 203.0.113.10/32
+    # respond @blocked "Forbidden" 403
+
+    reverse_proxy 127.0.0.1:5000
+}

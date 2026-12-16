@@ -188,7 +188,11 @@ def start_http_honeypot(host=None, port=None):
     host = host or HTTP_HOST
     port = port or HTTP_PORT
     print(f"[HTTP] Honeypot listening on {host}:{port}")
-    app.run(host=host, port=port, debug=False, use_reloader=False)
+    try:
+        from waitress import serve
+        serve(app, host=host, port=port, threads=8, ident="Apache/2.4.58 (Ubuntu)")
+    except ImportError:
+        app.run(host=host, port=port, debug=False, use_reloader=False)
 
 
 if __name__ == "__main__":

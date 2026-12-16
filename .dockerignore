@@ -15,14 +15,20 @@ __pycache__/
 .git/
 .gitignore
 
-# Environment & secrets
+# Environment & secrets (never bake into image)
 .env
+.env.*
 *.pem
 *.key
 ssh_host_key*
+ssh_keys/
 
-# Data files (mounted as volumes instead)
+# Data files & local artifacts
+data/
 *.db
+*.pdf
+.agents/
+.archify/
 
 # Logs
 *.log
